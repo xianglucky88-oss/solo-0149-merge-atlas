@@ -1,0 +1,289 @@
+{
+  "name": "Merge Atlas",
+  "project_shape": "library",
+  "modules": [
+    {
+      "id": "api",
+      "responsibility": "导出库的公共接口",
+      "paths": [
+        "mergeatlas/__init__.py"
+      ]
+    },
+    {
+      "id": "segments",
+      "responsibility": "扫描空白边界与保留标记",
+      "paths": [
+        "mergeatlas/reserved.py",
+        "mergeatlas/chunks.py",
+        "mergeatlas/scan.py"
+      ]
+    },
+    {
+      "id": "counts",
+      "responsibility": "建立语料加权词表并统计邻接对",
+      "paths": [
+        "mergeatlas/weights.py",
+        "mergeatlas/word_table.py",
+        "mergeatlas/neighbors.py"
+      ]
+    },
+    {
+      "id": "trainer",
+      "responsibility": "选择有确定顺序的邻接合并并生成词表",
+      "paths": [
+        "mergeatlas/selection.py",
+        "mergeatlas/splice.py",
+        "mergeatlas/rewrite.py",
+        "mergeatlas/lexicon.py",
+        "mergeatlas/training.py"
+      ]
+    },
+    {
+      "id": "encoding",
+      "responsibility": "按规则编码并保存原始字节坐标",
+      "paths": [
+        "mergeatlas/span.py",
+        "mergeatlas/ranked.py",
+        "mergeatlas/encode.py",
+        "mergeatlas/byte_slice.py"
+      ]
+    },
+    {
+      "id": "reading",
+      "responsibility": "展开词元及识别填充掩码",
+      "paths": [
+        "mergeatlas/expand.py",
+        "mergeatlas/decode.py",
+        "mergeatlas/token_ids.py"
+      ]
+    },
+    {
+      "id": "packing",
+      "responsibility": "计算序列裁剪与批填充",
+      "paths": [
+        "mergeatlas/cut.py",
+        "mergeatlas/boundaries.py",
+        "mergeatlas/budget.py",
+        "mergeatlas/row.py",
+        "mergeatlas/padding.py",
+        "mergeatlas/batch.py"
+      ]
+    },
+    {
+      "id": "serialization",
+      "responsibility": "保存、校验和恢复词表工件",
+      "paths": [
+        "mergeatlas/schema.py",
+        "mergeatlas/digest.py",
+        "mergeatlas/artifact.py"
+      ]
+    },
+    {
+      "id": "comparison",
+      "responsibility": "度量词表的字节/token 开销和兼容性",
+      "paths": [
+        "mergeatlas/ratio.py",
+        "mergeatlas/drift.py",
+        "mergeatlas/fingerprints.py",
+        "mergeatlas/histogram.py",
+        "mergeatlas/inspect.py"
+      ]
+    }
+  ],
+  "workflows": [
+    {
+      "id": "train",
+      "name": "训练词表",
+      "entry": "fit",
+      "module_ids": [
+        "counts",
+        "segments",
+        "trainer"
+      ],
+      "steps": [
+        "统计加权词片并按排名合并",
+        "重复字节可逐级合并且可还原"
+      ],
+      "success": "重复字节可逐级合并且可还原",
+      "failure": "合并数或支持数非法时拒绝",
+      "tension": "重叠对的计数可覆盖两个相邻位置，替换只能采用不重叠位置",
+      "verification": "python3 -B -m examples train"
+    },
+    {
+      "id": "weighted",
+      "name": "加权邻接",
+      "entry": "fit",
+      "module_ids": [
+        "segments",
+        "counts",
+        "trainer"
+      ],
+      "steps": [
+        "给重复片段赋权并选取候选",
+        "训练首个合并由总权重决定"
+      ],
+      "success": "训练首个合并由总权重决定",
+      "failure": "非正词频被拒绝",
+      "tension": "一条例子的较高权重可以改变全局排序",
+      "verification": "python3 -B -m examples weighted"
+    },
+    {
+      "id": "tie",
+      "name": "稳定同频排序",
+      "entry": "fit + save",
+      "module_ids": [
+        "counts",
+        "trainer",
+        "serialization"
+      ],
+      "steps": [
+        "重排语料并序列化结果",
+        "同一语料多次训练字节一致"
+      ],
+      "success": "同一语料多次训练字节一致",
+      "failure": "非法依存的模型不能生成",
+      "tension": "同频不得依赖语料到达顺序",
+      "verification": "python3 -B -m examples tie"
+    },
+    {
+      "id": "boundary",
+      "name": "保留分段边界",
+      "entry": "token_audit",
+      "module_ids": [
+        "segments",
+        "trainer",
+        "encoding",
+        "comparison"
+      ],
+      "steps": [
+        "训练和审计跨空白的词元",
+        "输出展示独立空格和各侧词元"
+      ],
+      "success": "输出展示独立空格和各侧词元",
+      "failure": "无效文本无法 UTF-8 编码",
+      "tension": "合并减少词数的收益不能跨越空白类别",
+      "verification": "python3 -B -m examples boundary"
+    },
+    {
+      "id": "unicode",
+      "name": "多字节偏移",
+      "entry": "encode + decode",
+      "module_ids": [
+        "segments",
+        "encoding",
+        "reading"
+      ],
+      "steps": [
+        "编码罕见字符并按跨度还原",
+        "词元跨度拼回完整 UTF-8"
+      ],
+      "success": "词元跨度拼回完整 UTF-8",
+      "failure": "偏移越界拒绝",
+      "tension": "词元内部语义边界可能与 UTF-8 码点不同",
+      "verification": "python3 -B -m examples unicode"
+    },
+    {
+      "id": "reserved",
+      "name": "最长标记",
+      "entry": "encode",
+      "module_ids": [
+        "segments",
+        "trainer",
+        "encoding"
+      ],
+      "steps": [
+        "识别重叠标记并编号",
+        "长匹配占用原跨度并保持稳定 ID"
+      ],
+      "success": "长匹配占用原跨度并保持稳定 ID",
+      "failure": "重复标记拒绝",
+      "tension": "保留标记不能由普通合并产生",
+      "verification": "python3 -B -m examples reserved"
+    },
+    {
+      "id": "artifact",
+      "name": "词表往返",
+      "entry": "save + load",
+      "module_ids": [
+        "trainer",
+        "segments",
+        "serialization"
+      ],
+      "steps": [
+        "冻结版本与内容摘要后加载",
+        "加载保留精确的规则和标记"
+      ],
+      "success": "加载保留精确的规则和标记",
+      "failure": "改动内容导致摘要校验失败",
+      "tension": "工件兼容性同时依赖 ID 布局和合并拓扑",
+      "verification": "python3 -B -m examples artifact"
+    },
+    {
+      "id": "truncate",
+      "name": "有界长度",
+      "entry": "pack",
+      "module_ids": [
+        "encoding",
+        "packing",
+        "reading"
+      ],
+      "steps": [
+        "截断后检查末端与首端 UTF-8",
+        "保留片段可独立解码"
+      ],
+      "success": "保留片段可独立解码",
+      "failure": "负宽度和未知截断方向拒绝",
+      "tension": "固定宽度边界可以切到一个码点中间",
+      "verification": "python3 -B -m examples truncate"
+    },
+    {
+      "id": "batch",
+      "name": "输入张量行",
+      "entry": "pack",
+      "module_ids": [
+        "encoding",
+        "packing",
+        "reading"
+      ],
+      "steps": [
+        "打包变长文本和空文本",
+        "填充掩码与跨度保留原序"
+      ],
+      "success": "填充掩码与跨度保留原序",
+      "failure": "不合规宽度拒绝",
+      "tension": "填充位置和保留标记都可能出现但只有后者映射源字节",
+      "verification": "python3 -B -m examples batch"
+    },
+    {
+      "id": "compare",
+      "name": "词表差异",
+      "entry": "compare + shared_ids",
+      "module_ids": [
+        "trainer",
+        "comparison",
+        "encoding",
+        "reading"
+      ],
+      "steps": [
+        "对同一语料比较前后编码及共享 ID",
+        "同长度的两个词表也可定位到重编码文本"
+      ],
+      "success": "同长度的两个词表也可定位到重编码文本",
+      "failure": "解读不存在的 ID 时拒绝",
+      "tension": "词元总数不反映相同 ID 的实际含义",
+      "verification": "python3 -B -m examples compare"
+    }
+  ],
+  "complexity": {
+    "mechanisms": [
+      "扫描空白边界与保留标记",
+      "建立语料加权词表并统计邻接对",
+      "选择有确定顺序的邻接合并并生成词表",
+      "按规则编码并保存原始字节坐标",
+      "展开词元及识别填充掩码",
+      "计算序列裁剪与批填充",
+      "保存、校验和恢复词表工件",
+      "度量词表的字节/token 开销和兼容性"
+    ]
+  }
+}

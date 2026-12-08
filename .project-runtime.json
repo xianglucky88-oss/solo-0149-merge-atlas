@@ -1,0 +1,52 @@
+{
+  "language": "Python 3.11.2",
+  "platform": "Linux",
+  "project_shape": "library",
+  "source_extensions": [
+    ".py"
+  ],
+  "testing": "deferred",
+  "build_command": "python3 -m compileall -q mergeatlas examples",
+  "workflow_checks": [
+    {
+      "workflow_id": "train",
+      "command": "python3 -B -m examples train"
+    },
+    {
+      "workflow_id": "weighted",
+      "command": "python3 -B -m examples weighted"
+    },
+    {
+      "workflow_id": "tie",
+      "command": "python3 -B -m examples tie"
+    },
+    {
+      "workflow_id": "boundary",
+      "command": "python3 -B -m examples boundary"
+    },
+    {
+      "workflow_id": "unicode",
+      "command": "python3 -B -m examples unicode"
+    },
+    {
+      "workflow_id": "reserved",
+      "command": "python3 -B -m examples reserved"
+    },
+    {
+      "workflow_id": "artifact",
+      "command": "python3 -B -m examples artifact"
+    },
+    {
+      "workflow_id": "truncate",
+      "command": "python3 -B -m examples truncate"
+    },
+    {
+      "workflow_id": "batch",
+      "command": "python3 -B -m examples batch"
+    },
+    {
+      "workflow_id": "compare",
+      "command": "python3 -B -m examples compare"
+    }
+  ]
+}
