@@ -19,6 +19,13 @@
       ]
     },
     {
+      "id": "marking",
+      "responsibility": "解析与渲染显式标记协议",
+      "paths": [
+        "mergeatlas/explicit.py"
+      ]
+    },
+    {
       "id": "counts",
       "responsibility": "建立语料加权词表并统计邻接对",
       "paths": [
@@ -272,11 +279,33 @@
       "failure": "解读不存在的 ID 时拒绝",
       "tension": "词元总数不反映相同 ID 的实际含义",
       "verification": "python3 -B -m examples compare"
+    },
+    {
+      "id": "marked",
+      "name": "显式标记",
+      "entry": "fit + encode + decode",
+      "module_ids": [
+        "marking",
+        "segments",
+        "trainer",
+        "encoding",
+        "reading",
+        "serialization"
+      ],
+      "steps": [
+        "训练显式模式词表并编码带标记节的文本",
+        "只有 ⟦…⟧ 标出的片段产生保留词元"
+      ],
+      "success": "只有 ⟦…⟧ 标出的片段产生保留词元",
+      "failure": "无效标记输入使整条文本拒绝",
+      "tension": "普通文字可含保留拼写与协议符号并按实际内容参与合并",
+      "verification": "python3 -B -m examples marked"
     }
   ],
   "complexity": {
     "mechanisms": [
       "扫描空白边界与保留标记",
+      "解析与渲染显式标记协议",
       "建立语料加权词表并统计邻接对",
       "选择有确定顺序的邻接合并并生成词表",
       "按规则编码并保存原始字节坐标",

@@ -13,6 +13,7 @@ WORKFLOWS = {
     "truncate": scenarios.truncate,
     "batch": scenarios.batch,
     "compare": scenarios.compare,
+    "marked": scenarios.marked,
 }
 
 

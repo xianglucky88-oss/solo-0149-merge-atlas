@@ -14,6 +14,20 @@ rows = pack(["海风[END]", "海"], lexicon, 12)
 print(rows[0].ids, rows[0].offsets)
 ```
 
+## 显式标记模式
+
+`fit(..., explicit=True)` 训练的词表只把 `⟦…⟧` 标出的片段识别为保留标记；普通文字里的同名拼写按实际字节参与合并学习和编码。普通文字用 `\` 转义协议符号（`\\`、`\⟦`、`\⟧`）。一个标记节内可写多个紧邻标记，按最长匹配各自保有身份。未闭合、空节、未知拼写、游离 `⟧` 或非法转义都会使整条输入报错。`decode` 产出带转义和标记节的文本，可被同一词表直接编码回去；词元跨度始终回查原始输入的 UTF-8 字节区间。模式随 `save`/`load` 保存与恢复，未启用的词表行为不变。
+
+```python
+from mergeatlas import CorpusEntry, decode, encode, fit
+from mergeatlas.token_ids import ids_for
+
+lexicon = fit([CorpusEntry("海风 ⟦[END]⟧", 3)], 8, markers=("[END]",), explicit=True)
+spans = encode("引用 [END] ⟦[END]⟧", lexicon)
+assert ids_for(spans).count(257) == 1  # 只有标记节产生控制词元
+assert decode(ids_for(spans), lexicon) == "引用 [END] ⟦[END]⟧"
+```
+
 ## Linux 运行方式
 
 需要 Python 3.11.2，依赖均来自标准库。从仓库根目录运行以下命令，编译源码并运行全部示例。
@@ -42,5 +56,6 @@ docker run --rm --network none mergeatlas
 | 有界长度 | `python3 -B -m examples truncate` | 保留片段可独立解码 |
 | 输入张量行 | `python3 -B -m examples batch` | 填充掩码与跨度保留原序 |
 | 词表差异 | `python3 -B -m examples compare` | 同长度的两个词表也可定位到重编码文本 |
+| 显式标记 | `python3 -B -m examples marked` | 只有 ⟦…⟧ 标出的片段产生保留词元 |
 
 [项目规格](PROJECT_SPEC.md)

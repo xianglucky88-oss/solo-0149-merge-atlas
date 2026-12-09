@@ -83,3 +83,28 @@ def compare():
     old,new,changed = compare_models(['aa','bb','z'],before,after)
     assert changed == (0,1) and old.tokens == new.tokens == 4 and shared_ids(before,after) == ()
     return {'changed': changed, 'before': old.__dict__, 'after': new.__dict__}
+
+
+def marked():
+    model = fit([CorpusEntry('海风 ⟦[END]⟧',3),CorpusEntry('海风 [END]',2)],6,
+                markers=('[END]','<x','<xy>'),explicit=True)
+    text = '海风 ⟦<xy>⟧⟦<x⟧ 引用 [END] 与 \\\\ \\⟦'
+    spans = encode(text,model)
+    ids = ids_for(spans)
+    assert 258 in ids and 259 in ids and 257 not in ids
+    assert b''.join(byte_slice(text,span) for span in spans) == text.encode('utf-8')
+    assert ids_for(encode('⟦<x<xy>⟧',model)) == (258,259)
+    rendered = decode(ids,model)
+    assert rendered == text and ids_for(encode(rendered,model)) == ids
+    assert load(save(model)) == model
+    assert pack(['⟦[END]⟧'],model,4)[0].offsets[0] == (0,11)
+    for bad in ('⟦[END]','⟦⟧','⟦[END] x⟧','⟧','trail \\'):
+        try:
+            encode(bad,model)
+        except ValueError:
+            continue
+        raise AssertionError(f'accepted invalid marked text: {bad!r}')
+    classic = fit([CorpusEntry('海风 [END]',2)],6,markers=('[END]',))
+    assert 257 in ids_for(encode('海风 [END]',classic))
+    return {'ids': ids, 'offsets': [(span.start,span.end) for span in spans],
+            'rendered': rendered}
