@@ -70,6 +70,32 @@
       ]
     },
     {
+      "id": "lattice",
+      "responsibility": "枚举同一词表内尊重分段边界与标记的全部完整切法",
+      "paths": [
+        "mergeatlas/lattice.py"
+      ]
+    },
+    {
+      "id": "annotation-calibration",
+      "responsibility": "校验带行宽和相对权重的分词标注并建立可跨文本迁移的片段偏好",
+      "paths": [
+        "mergeatlas/annotation.py",
+        "mergeatlas/calibration.py",
+        "mergeatlas/annotate.py",
+        "mergeatlas/preferences.py",
+        "mergeatlas/calibrate.py"
+      ]
+    },
+    {
+      "id": "calibrated-batching",
+      "responsibility": "按校准权重抽样定宽行并报告无法完整组批的文本",
+      "paths": [
+        "mergeatlas/calibrated.py",
+        "mergeatlas/sampling.py"
+      ]
+    },
+    {
       "id": "serialization",
       "responsibility": "保存、校验和恢复词表工件",
       "paths": [
@@ -255,6 +281,28 @@
       "verification": "python3 -B -m examples batch"
     },
     {
+      "id": "calibrate",
+      "name": "标注校准抽样组批",
+      "entry": "Annotation + calibrate + calibrated_pack",
+      "module_ids": [
+        "segments",
+        "encoding",
+        "packing",
+        "lattice",
+        "annotation-calibration",
+        "calibrated-batching"
+      ],
+      "steps": [
+        "枚举行宽内全部完整切法并按标注权重抽样",
+        "片段偏好迁移到未标注文本，权重越高偏好越强且其他切法仍有机会",
+        "唯一切法直接返回，无法完整容纳时报告无法组批且不截断"
+      ],
+      "success": "行完整还原文本、保留边界与标记并提供字节范围和填充标识",
+      "failure": "非法宽度、非正权重或与词表不兼容的标注被拒绝",
+      "tension": "标注支持的切法更容易抽到，但所有符合行宽的切法保留正概率",
+      "verification": "python3 -B -m examples calibrate"
+    },
+    {
       "id": "compare",
       "name": "词表差异",
       "entry": "compare + shared_ids",
@@ -283,7 +331,8 @@
       "展开词元及识别填充掩码",
       "计算序列裁剪与批填充",
       "保存、校验和恢复词表工件",
-      "度量词表的字节/token 开销和兼容性"
+      "度量词表的字节/token 开销和兼容性",
+      "枚举词表内全部完整切法并按带权重的分词标注校准抽样组批"
     ]
   }
 }

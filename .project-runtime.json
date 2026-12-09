@@ -45,6 +45,10 @@
       "command": "python3 -B -m examples batch"
     },
     {
+      "workflow_id": "calibrate",
+      "command": "python3 -B -m examples calibrate"
+    },
+    {
       "workflow_id": "compare",
       "command": "python3 -B -m examples compare"
     }

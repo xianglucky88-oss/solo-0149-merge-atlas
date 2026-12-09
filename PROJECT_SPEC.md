@@ -15,6 +15,9 @@
 | 按规则编码并保存原始字节坐标 | `span`, `ranked`, `encode`, `byte_slice` |
 | 展开词元及识别填充掩码 | `expand`, `decode`, `token_ids` |
 | 计算序列裁剪与批填充 | `cut`, `boundaries`, `budget`, `row`, `padding`, `batch` |
+| 枚举词表内全部完整切法 | `lattice` |
+| 分词标注校准与片段偏好 | `annotation`, `calibration`, `preferences` |
+| 加权抽样定宽组批 | `calibrated`, `sampling`, `calibrate` |
 | 保存、校验和恢复词表工件 | `schema`, `digest`, `artifact` |
 | 度量词表的字节/token 开销和兼容性 | `ratio`, `drift`, `fingerprints`, `histogram`, `inspect` |
 
@@ -55,6 +58,10 @@
 ### 输入张量行
 
 从 `pack` 进入。填充掩码与跨度保留原序。不合规宽度拒绝。填充位置和保留标记都可能出现但只有后者映射源字节。
+
+### 标注校准抽样组批
+
+从 `Annotation + calibrate + calibrated_pack`（或 `pack(..., annotations=...)`、`Calibrator`）进入。同一词表的全部完整切法按强制分段（空白类别运行与最长保留标记）枚举，只保留 token 数不超过行宽的候选；候选跨度是原始 UTF-8 字节范围且拼接还原全文。标注携带行宽与正相对权重，校准以 `(片段字节, token 序列)` 为模式累积权重，候选抽样权重为正的基础权重加标注支持的出现次数。提高标注权重单调增强受支持切法；同条件下高权重切法概率更高，其余符合行宽的切法仍有正概率；相同片段出现在未标注文本时偏好按同一模式迁移。行宽内仅一种完整切法时直接返回该切法（`unique`，概率 1）；无完整切法可容纳时返回 `UnbatchableRow`（`ok=False` 并给出最短所需 token 数）或在 `on_unbatchable='raise'` 时抛出 `BatchTooLongError`，任何路径都不截断原文。抽样接受 `rng` 或 `seed` 复现，并可经 `candidate_distribution` 取得精确权重与概率。原有确定性 `encode`/`pack` 行为保持不变。
 
 ### 词表差异
 
