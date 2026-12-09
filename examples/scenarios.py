@@ -1,9 +1,20 @@
-from mergeatlas import CorpusEntry, decode, encode, fit, load, pack, save
+from mergeatlas import (
+    CorpusEntry,
+    PreferenceSample,
+    decode,
+    encode,
+    fit,
+    load,
+    pack,
+    pack_preferences,
+    save,
+)
 from mergeatlas.byte_slice import byte_slice
 from mergeatlas.drift import compare as compare_models
 from mergeatlas.fingerprints import shared_ids
 from mergeatlas.inspect import token_audit
 from mergeatlas.token_ids import actual_ids, ids_for
+from mergeatlas.preference import visible_positions
 
 
 def train():
@@ -83,3 +94,90 @@ def compare():
     old,new,changed = compare_models(['aa','bb','z'],before,after)
     assert changed == (0,1) and old.tokens == new.tokens == 4 and shared_ids(before,after) == ()
     return {'changed': changed, 'before': old.__dict__, 'after': new.__dict__}
+
+
+def preference():
+    # Byte-level lexicon with the trainer start marker: each byte is one token,
+    # so a sample block length is exactly 1 + prompt bytes + answer bytes.
+    model = fit([], 0, markers=('<s>',))
+
+    # One sample: the identical prompt prefix is stored once; the two answers
+    # get independent branches, numbering, visibility and score attribution.
+    shared = PreferenceSample('ab', 'cd', 'ce', sample_id='shared')
+    batch = pack_preferences([shared], model, 16, '<s>')
+    row = batch.rows[0]
+    assert batch.row_count == 1 and batch.block_lengths == (7,)
+    assert row.ids[:7] == (257, 97, 98, 99, 100, 99, 101)
+    assert [slot.logical_position for slot in row.slots[:7]] == [0, 1, 2, 3, 4, 3, 4]
+    assert set(visible_positions(row, 6)) == {0, 1, 2, 5, 6}
+    assert [(t.position, t.answer, t.byte_start, t.byte_end) for t in row.score_targets] == [
+        (3, 0, 0, 1), (4, 0, 1, 2), (5, 1, 0, 1), (6, 1, 1, 2),
+    ]
+    assert [decode(route.content_ids, model) for route in batch.routes] == ['abcd', 'abce']
+
+    # A merge crossing the prompt/answer boundary belongs to answer scoring;
+    # its byte range is clipped to the answer-side bytes only.
+    merged = fit([CorpusEntry('aa bb', 4), CorpusEntry('ab', 3)], 4, markers=('<s>',))
+    cross = PreferenceSample('a', 'a bb', 'x bb', sample_id='cross')
+    cross_batch = pack_preferences([cross], merged, 12, '<s>')
+    cross_row = cross_batch.rows[0]
+    crossing = next(t for t in cross_row.score_targets if t.crosses_boundary)
+    assert crossing.answer == 0 and (crossing.byte_start, crossing.byte_end) == (0, 1)
+    assert decode((crossing.token,), merged) == 'aa'
+
+    # Blocks of lengths (6,6,5,5,4,4) in width 10 need exactly 3 rows; the
+    # exact solver finds the optimum (first-fit-decreasing alone yields 4).
+    packed = [
+        PreferenceSample('a', 'bc', 'de'),
+        PreferenceSample('a', 'bc', 'de'),
+        PreferenceSample('a', 'b', 'cd'),
+        PreferenceSample('a', 'b', 'cd'),
+        PreferenceSample('a', 'b', 'c'),
+        PreferenceSample('a', 'b', 'c'),
+    ]
+    multi = pack_preferences(packed, model, 10, 257)
+    assert multi.row_count == 3
+    assert multi.placement == ((0, 4), (1, 5), (2, 3))
+    assert all(sum(multi.block_lengths[i] for i in plan) == 10 for plan in multi.placement)
+
+    # A sample that cannot fit one row names the sample and rejects the batch.
+    rejection = None
+    try:
+        pack_preferences(
+            [shared, PreferenceSample('x' * 30, 'y', 'z', sample_id='huge')],
+            model, 10, '<s>',
+        )
+    except ValueError as exc:
+        rejection = str(exc)
+    assert rejection is not None and "huge" in rejection and "needs 33 positions" in rejection
+
+    return {
+        'shared_layout': {
+            'ids': list(row.ids),
+            'mask': list(row.mask),
+            'kinds': [slot.kind for slot in row.slots],
+            'logical_positions': [slot.logical_position for slot in row.slots],
+            'visible': [[list(interval) for interval in slot.visible] for slot in row.slots],
+            'targets': [target.__dict__ for target in row.score_targets],
+            'routes': [
+                {
+                    'answer': route.answer,
+                    'logical_ids': list(route.logical_ids),
+                    'logical_to_physical': list(route.logical_to_physical),
+                }
+                for route in batch.routes
+            ],
+        },
+        'cross_boundary': {
+            'ids': list(cross_row.ids[:8]),
+            'cross_target': crossing.__dict__,
+            'cross_token_text': decode((crossing.token,), merged),
+        },
+        'multi_row': {
+            'width': multi.width,
+            'row_count': multi.row_count,
+            'block_lengths': list(multi.block_lengths),
+            'placement': [list(plan) for plan in multi.placement],
+        },
+        'rejection': rejection,
+    }

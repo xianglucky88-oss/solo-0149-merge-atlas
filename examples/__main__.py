@@ -12,6 +12,7 @@ WORKFLOWS = {
     "artifact": scenarios.artifact,
     "truncate": scenarios.truncate,
     "batch": scenarios.batch,
+    "preference": scenarios.preference,
     "compare": scenarios.compare,
 }
 

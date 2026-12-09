@@ -6,7 +6,7 @@
     ".py"
   ],
   "testing": "deferred",
-  "build_command": "python3 -m compileall -q mergeatlas examples",
+  "build_command": "python3 -m compileall -q mergeatlas examples tests",
   "workflow_checks": [
     {
       "workflow_id": "train",
@@ -43,6 +43,10 @@
     {
       "workflow_id": "batch",
       "command": "python3 -B -m examples batch"
+    },
+    {
+      "workflow_id": "preference",
+      "command": "python3 -B -m examples preference"
     },
     {
       "workflow_id": "compare",

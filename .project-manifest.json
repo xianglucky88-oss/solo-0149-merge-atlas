@@ -70,6 +70,14 @@
       ]
     },
     {
+      "id": "preference-packing",
+      "responsibility": "偏好双回答在同一行内独立编号、可见与计分的融合定宽组批及最少行数装箱",
+      "paths": [
+        "mergeatlas/preference.py",
+        "tests/test_preference.py"
+      ]
+    },
+    {
       "id": "serialization",
       "responsibility": "保存、校验和恢复词表工件",
       "paths": [
@@ -253,6 +261,26 @@
       "failure": "不合规宽度拒绝",
       "tension": "填充位置和保留标记都可能出现但只有后者映射源字节",
       "verification": "python3 -B -m examples batch"
+    },
+    {
+      "id": "preference",
+      "name": "偏好双回答组批",
+      "entry": "pack_preferences",
+      "module_ids": [
+        "encoding",
+        "packing",
+        "preference-packing"
+      ],
+      "steps": [
+        "两路从起始词元独立编号并编码完整提示加本路回答",
+        "提示内词元与字节范围相同的公共前缀只占一份，其余分别占位",
+        "按本路因果可见性生成区间掩码与回答计分字节范围",
+        "按调用方宽度精确装箱并返回最少行数，越界样本点名拒绝整批"
+      ],
+      "success": "两份回答在同一行内独立可见与计分，公共提示只占一份位置",
+      "failure": "样本单独超过行宽或宽度/起始词元非法时拒绝",
+      "tension": "跨提示和回答的词元归入回答计分但其范围只覆盖回答部分；第二路可见区间必须跳过第一路私有位置",
+      "verification": "python3 -B -m examples preference"
     },
     {
       "id": "compare",
