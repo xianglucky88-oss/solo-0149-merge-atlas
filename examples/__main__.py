@@ -13,6 +13,8 @@ WORKFLOWS = {
     "truncate": scenarios.truncate,
     "batch": scenarios.batch,
     "compare": scenarios.compare,
+    "nfc_unify": scenarios.nfc_unify,
+    "nfc_trace": scenarios.nfc_trace,
 }
 
 

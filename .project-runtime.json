@@ -47,6 +47,14 @@
     {
       "workflow_id": "compare",
       "command": "python3 -B -m examples compare"
+    },
+    {
+      "workflow_id": "nfc_unify",
+      "command": "python3 -B -m examples nfc_unify"
+    },
+    {
+      "workflow_id": "nfc_trace",
+      "command": "python3 -B -m examples nfc_trace"
     }
   ]
 }

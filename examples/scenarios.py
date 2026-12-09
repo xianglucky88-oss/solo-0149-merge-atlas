@@ -1,9 +1,11 @@
-from mergeatlas import CorpusEntry, decode, encode, fit, load, pack, save
+from mergeatlas import CorpusEntry, NFC, decode, encode, fit, load, pack, save
 from mergeatlas.byte_slice import byte_slice
 from mergeatlas.drift import compare as compare_models
 from mergeatlas.fingerprints import shared_ids
 from mergeatlas.inspect import token_audit
+from mergeatlas.span import ranges_of
 from mergeatlas.token_ids import actual_ids, ids_for
+import unicodedata
 
 
 def train():
@@ -83,3 +85,37 @@ def compare():
     old,new,changed = compare_models(['aa','bb','z'],before,after)
     assert changed == (0,1) and old.tokens == new.tokens == 4 and shared_ids(before,after) == ()
     return {'changed': changed, 'before': old.__dict__, 'after': new.__dict__}
+
+
+def nfc_unify():
+    decomposed = 'e' + '́'
+    composed = 'é'
+    model = fit([CorpusEntry(decomposed, 4), CorpusEntry(composed, 4)], 2,
+                normalization=NFC)
+    split_ids = ids_for(encode(decomposed, model))
+    joined_ids = ids_for(encode(composed, model))
+    assert split_ids == joined_ids
+    assert decode(joined_ids, model) == composed
+    restored = load(save(model))
+    assert encode(decomposed, restored) == encode(decomposed, model)
+    return {'ids': joined_ids, 'decoded': decode(joined_ids, model)}
+
+
+def nfc_trace():
+    reordered = 'a' + '̀' + '̧'
+    model = fit([CorpusEntry(reordered, 5),
+                 CorpusEntry('ab', 5)], 3, normalization=NFC, min_support=1)
+    spans = encode(reordered, model)
+    covered = sorted({offset for span in spans
+                      for start, end in ranges_of(span)
+                      for offset in range(start, end)})
+    assert covered == list(range(len(reordered.encode('utf-8'))))
+    assert b''.join(byte_slice(reordered, span) for span in spans) == reordered.encode('utf-8')
+    rows = pack([reordered], model, 2, truncate='right')
+    kept = actual_ids(rows[0])
+    assert decode(kept, model) == unicodedata.normalize('NFC', reordered)
+    narrow = pack([reordered], model, 1, truncate='right')[0]
+    decode(actual_ids(narrow), model)
+    return {'spans': [{'token': span.token, 'ranges': ranges_of(span)} for span in spans],
+            'packed': rows[0].__dict__,
+            'narrow': narrow.__dict__}

@@ -14,6 +14,20 @@ rows = pack(["海风[END]", "海"], lexicon, 12)
 print(rows[0].ids, rows[0].offsets)
 ```
 
+启用 NFC 模式后，规范等价的写法在词表学习和编码时统一为同一词元序列，保留标记仍按字面身份识别；每个词元都能通过 `byte_slice` 回查原文中贡献它的 UTF-8 字节范围。
+
+```python
+from mergeatlas import NFC, fit, encode
+from mergeatlas.byte_slice import byte_slice
+
+decomposed = "e" + "́"   # e 与组合重音，NFD 写法
+composed = "é"          # 预组字符，NFC 写法
+lexicon = fit([CorpusEntry(decomposed, 4), CorpusEntry(composed, 4)], 2,
+              normalization=NFC)
+for span in encode(decomposed, lexicon):
+    print(span.token, byte_slice(decomposed, span))
+```
+
 ## Linux 运行方式
 
 需要 Python 3.11.2，依赖均来自标准库。从仓库根目录运行以下命令，编译源码并运行全部示例。
@@ -42,5 +56,7 @@ docker run --rm --network none mergeatlas
 | 有界长度 | `python3 -B -m examples truncate` | 保留片段可独立解码 |
 | 输入张量行 | `python3 -B -m examples batch` | 填充掩码与跨度保留原序 |
 | 词表差异 | `python3 -B -m examples compare` | 同长度的两个词表也可定位到重编码文本 |
+| Unicode 统一写法 | `python3 -B -m examples nfc_unify` | 规范等价写法收敛为同一词元并可往返 |
+| 源字节溯源与截断 | `python3 -B -m examples nfc_trace` | 不相邻范围回查原文且截断保留完整字符 |
 
 [项目规格](PROJECT_SPEC.md)

@@ -19,6 +19,14 @@
       ]
     },
     {
+      "id": "normalization",
+      "responsibility": "Unicode 规范化与源字节溯源",
+      "paths": [
+        "mergeatlas/normalize.py",
+        "mergeatlas/encoded.py"
+      ]
+    },
+    {
       "id": "counts",
       "responsibility": "建立语料加权词表并统计邻接对",
       "paths": [
@@ -272,11 +280,50 @@
       "failure": "解读不存在的 ID 时拒绝",
       "tension": "词元总数不反映相同 ID 的实际含义",
       "verification": "python3 -B -m examples compare"
+    },
+    {
+      "id": "nfc_unify",
+      "name": "Unicode 统一写法",
+      "entry": "fit(normalization=NFC)",
+      "module_ids": [
+        "normalization",
+        "counts",
+        "trainer",
+        "serialization"
+      ],
+      "steps": [
+        "对规范等价的不同写法启用 NFC 词表学习",
+        "两种写法编码为同一词元序列并可往返保存"
+      ],
+      "success": "规范等价写法收敛为同一词元并可往返",
+      "failure": "未知规范化模式拒绝",
+      "tension": "普通文本统一为 NFC，保留标记仍按字面身份识别",
+      "verification": "python3 -B -m examples nfc_unify"
+    },
+    {
+      "id": "nfc_trace",
+      "name": "源字节溯源与截断",
+      "entry": "encode + byte_slice + pack",
+      "module_ids": [
+        "normalization",
+        "encoding",
+        "packing",
+        "reading"
+      ],
+      "steps": [
+        "为每个词元记录原文 UTF-8 字节范围并在截断时回退完整码点",
+        "不相邻范围回查原文且截断保留完整字符"
+      ],
+      "success": "不相邻范围回查原文且截断保留完整字符",
+      "failure": "偏移越界拒绝",
+      "tension": "组合或调序后单个词元的源字节范围可不相邻",
+      "verification": "python3 -B -m examples nfc_trace"
     }
   ],
   "complexity": {
     "mechanisms": [
       "扫描空白边界与保留标记",
+      "Unicode NFC 规范化与源字节 provenance 溯源",
       "建立语料加权词表并统计邻接对",
       "选择有确定顺序的邻接合并并生成词表",
       "按规则编码并保存原始字节坐标",
